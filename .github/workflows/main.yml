@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Java
@@ -21,31 +21,45 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Find and build project
-        run: |
-          GRADLEW=$(find . -type f -name gradlew | head -n 1)
+      - name: Install unzip
+        run: sudo apt-get update && sudo apt-get install -y unzip
 
-          if [ -z "$GRADLEW" ]; then
-            echo "ERROR: gradlew not found!"
-            find . -maxdepth 4 -type f
+      - name: Extract project
+        run: |
+          ZIP=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
+
+          if [ -z "$ZIP" ]; then
+            echo "ZIP archive not found!"
             exit 1
           fi
 
-          PROJECT_DIR=$(dirname "$GRADLEW")
-          cd "$PROJECT_DIR"
+          mkdir -p project
+          unzip -o "$ZIP" -d project
 
+      - name: Build mod
+        run: |
+          GRADLEW=$(find project -type f -name gradlew | head -n 1)
+
+          if [ -z "$GRADLEW" ]; then
+            echo "gradlew not found in archive!"
+            find project -maxdepth 4 -type f
+            exit 1
+          fi
+
+          cd "$(dirname "$GRADLEW")"
           chmod +x gradlew
           ./gradlew build
 
           mkdir -p "$GITHUB_WORKSPACE/output"
+
           find build/libs -maxdepth 1 -name "*.jar" \
             ! -name "*-sources.jar" \
             ! -name "*-javadoc.jar" \
             -exec cp {} "$GITHUB_WORKSPACE/output/" \;
 
-      - name: Upload compiled mod
+      - name: Upload mod
         uses: actions/upload-artifact@v4
         with:
           name: Sata-Menu
           path: output/*.jar
-          if-no-files-found: error
+          if-no-files-found: error 
